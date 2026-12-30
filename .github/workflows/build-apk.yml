@@ -24,6 +24,27 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Cache persistent debug keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: rovio-debug-keystore-v1
+
+      - name: Ensure debug keystore exists
+        run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore ~/.android/debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Install dependencies
         run: npm install --legacy-peer-deps
 
@@ -42,9 +63,12 @@ jobs:
           python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow
           python3 .github/scripts/generate_android_icons.py
 
-      - name: Configure Android manifest & app name
+      - name: Configure Android manifest, version & app name
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
           python3 - <<'EOF'
+          import os
           from pathlib import Path
           import re
 
@@ -76,6 +100,16 @@ jobs:
               c = re.sub(r'<color name="colorPrimaryDark">.*?</color>', '<color name="colorPrimaryDark">#0B1D3A</color>', c)
               c = re.sub(r'<color name="colorAccent">.*?</color>', '<color name="colorAccent">#F2542D</color>', c)
               colors_path.write_text(c, encoding="utf-8")
+
+          # Auto-increment versionCode & versionName so Android treats every build as a valid update
+          run_num = os.environ.get("GITHUB_RUN_NUMBER", "2")
+          for gradle_name in ("android/app/build.gradle", "android/app/build.gradle.kts"):
+              gradle_path = Path(gradle_name)
+              if gradle_path.exists():
+                  g = gradle_path.read_text(encoding="utf-8")
+                  g = re.sub(r'(\bversionCode\s*=\s*|\bversionCode\s+)\d+', lambda m: f"{m.group(1)}{run_num}", g)
+                  g = re.sub(r'(\bversionName\s*=\s*|\bversionName\s+)"[^"]*"', lambda m: f'{m.group(1)}"1.0.{run_num}"', g)
+                  gradle_path.write_text(g, encoding="utf-8")
           EOF
 
       - name: Build Debug APK
