@@ -8,6 +8,47 @@ export interface ExportResult {
   ext: string;
 }
 
+function createSupportedRecorder(stream: MediaStream): {
+  recorder: MediaRecorder;
+  mimeType: string;
+  ext: string;
+} {
+  const mimeCandidates = [
+    'video/mp4;codecs=avc1.42E01E',
+    'video/mp4;codecs=avc1.4D401F',
+    'video/mp4;codecs=avc1',
+    'video/mp4',
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8',
+    'video/webm',
+  ];
+
+  for (const mime of mimeCandidates) {
+    if (!MediaRecorder.isTypeSupported(mime)) continue;
+    try {
+      const rec = new MediaRecorder(stream, {
+        mimeType: mime,
+        videoBitsPerSecond: 4_200_000,
+      });
+      return {
+        recorder: rec,
+        mimeType: mime,
+        ext: mime.includes('mp4') ? 'mp4' : 'webm',
+      };
+    } catch {
+      // Try next supported MIME profile if Android WebView rejects this one
+    }
+  }
+
+  const fallback = new MediaRecorder(stream);
+  const actualMime = fallback.mimeType || 'video/webm';
+  return {
+    recorder: fallback,
+    mimeType: actualMime,
+    ext: actualMime.includes('mp4') ? 'mp4' : 'webm',
+  };
+}
+
 export async function exportTripVideo9x16(params: {
   trip: Trip;
   durationSec?: number;
@@ -32,38 +73,23 @@ export async function exportTripVideo9x16(params: {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas unavailable');
 
-  const mimeCandidates = [
-    'video/mp4;codecs=avc1.42E01E',
-    'video/mp4;codecs=avc1.4D401F',
-    'video/mp4;codecs=avc1',
-    'video/mp4',
-    'video/webm;codecs=vp9',
-    'video/webm;codecs=vp8',
-    'video/webm',
-  ];
-  const chosenMime =
-    mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) ?? 'video/webm';
-  const ext = chosenMime.includes('mp4') ? 'mp4' : 'webm';
-
   const stream = canvas.captureStream(30);
+  const { recorder, mimeType, ext } = createSupportedRecorder(stream);
   const chunks: Blob[] = [];
-  const recorder = new MediaRecorder(stream, {
-    mimeType: chosenMime,
-    videoBitsPerSecond: 4_200_000,
-  });
 
   recorder.ondataavailable = (event) => {
-    if (event.data.size > 0) chunks.push(event.data);
+    if (event.data && event.data.size > 0) chunks.push(event.data);
   };
 
   const finished = new Promise<Blob>((resolve) => {
-    recorder.onstop = () => resolve(new Blob(chunks, { type: chosenMime }));
+    recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
   });
 
   const effectiveDurationSec = params.durationSec ?? computeTripVideoDurationSec(params.trip);
   const totalMs = Math.max(4000, (effectiveDurationSec / params.speed) * 1000);
   const startTime = performance.now();
-  recorder.start();
+  // Use 250ms timeslice so chunks flush smoothly on Android WebView
+  recorder.start(250);
 
   await new Promise<void>((resolve) => {
     const tick = (now: number) => {
@@ -83,7 +109,7 @@ export async function exportTripVideo9x16(params: {
         setTimeout(() => {
           if (recorder.state !== 'inactive') recorder.stop();
           resolve();
-        }, 120);
+        }, 180);
       }
     };
     requestAnimationFrame(tick);

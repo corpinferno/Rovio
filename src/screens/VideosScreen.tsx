@@ -6,6 +6,7 @@ import { formatKm } from '../utils/geo';
 import { computeSceneState, computeTripVideoDurationSec } from '../engine/sceneEngine';
 import { preloadTripImages, renderSceneToCanvas } from '../engine/canvasRenderer';
 import { exportTripVideo9x16 } from '../utils/videoExporter';
+import { saveAndShareVideo } from '../utils/downloadVideo';
 
 interface VideosScreenProps {
   videos: SavedVideo[];
@@ -34,6 +35,7 @@ export function VideosScreen({
   const [watching, setWatching] = useState<SavedVideo | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadPct, setDownloadPct] = useState(0);
+  const [downloadErrorId, setDownloadErrorId] = useState<string | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(true);
   const [progress, setProgress] = useState(0);
@@ -96,20 +98,25 @@ export function VideosScreen({
     };
   }, [activeWatchVideo, activeWatchTrip, isPlaying]);
 
-  const triggerDownload = (url: string, name: string, ext: string) => {
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${name.toLowerCase().replace(/\s+/g, '_')}_9x16.${ext}`;
-    a.click();
-  };
-
   const handleDownload = async (video: SavedVideo) => {
+    setDownloadErrorId(null);
     if (video.blobUrl) {
-      triggerDownload(video.blobUrl, video.tripName, video.ext ?? 'webm');
-      return;
+      try {
+        const res = await fetch(video.blobUrl);
+        const blob = await res.blob();
+        if (blob.size > 0) {
+          await saveAndShareVideo(blob, video.tripName, video.ext ?? 'mp4');
+          return;
+        }
+      } catch {
+        // Blob expired or inaccessible — fall through and re-export cleanly
+      }
     }
     const trip = trips.find((tr) => tr.id === video.tripId);
-    if (!trip) return;
+    if (!trip) {
+      setDownloadErrorId(video.id);
+      return;
+    }
     setDownloadingId(video.id);
     setDownloadPct(0);
     try {
@@ -123,8 +130,12 @@ export function VideosScreen({
       });
       if (result) {
         onAttachBlob(video.id, result.url, result.ext);
-        triggerDownload(result.url, video.tripName, result.ext);
+        await saveAndShareVideo(result.blob, video.tripName, result.ext);
+      } else {
+        setDownloadErrorId(video.id);
       }
+    } catch {
+      setDownloadErrorId(video.id);
     } finally {
       setDownloadingId(null);
       setDownloadPct(0);
@@ -232,6 +243,12 @@ export function VideosScreen({
                         />
                       </div>
                     </div>
+                  )}
+
+                  {downloadErrorId === video.id && !isExportingThis && (
+                    <p className="text-[11px] font-medium text-red-600 dark:text-red-400">
+                      Video indirilemedi. Tekrar deneyin.
+                    </p>
                   )}
 
                   <div className="grid grid-cols-3 gap-2">

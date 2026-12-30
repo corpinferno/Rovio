@@ -317,7 +317,7 @@ export function TripFormModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-      <div className="max-h-[94vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-6 dark:bg-[#0D1E38]">
+      <div className="max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-6 dark:bg-[#0D1E38]">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-bold text-[#0B1D3A] dark:text-[#F0F5FC]">
             {isEditing ? t.tripModal.editTitle : t.tripModal.newTitle}

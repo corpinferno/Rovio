@@ -140,8 +140,8 @@ export default function App() {
       <main
         className={
           isHome
-            ? 'mx-auto flex h-dvh max-w-5xl flex-col overflow-hidden px-3 pt-3 pb-[74px] sm:px-5 sm:pt-4 lg:mr-0 lg:ml-60 lg:max-w-[calc(100%-15rem)] lg:px-8 lg:py-5'
-            : 'mx-auto max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:mr-0 lg:ml-60 lg:max-w-[calc(100%-15rem)] lg:px-10 lg:pt-8 lg:pb-10'
+            ? 'pt-safe-home mx-auto flex h-dvh max-w-5xl flex-col overflow-hidden px-3 pb-[74px] sm:px-5 lg:mr-0 lg:ml-60 lg:max-w-[calc(100%-15rem)] lg:px-8 lg:pb-5'
+            : 'pt-safe-page mx-auto max-w-6xl px-4 pb-24 sm:px-6 lg:mr-0 lg:ml-60 lg:max-w-[calc(100%-15rem)] lg:px-10 lg:pb-10'
         }
       >
         {isHome ? (
