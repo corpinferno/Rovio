@@ -1,0 +1,6 @@
+{
+  "name": "Seyahat Rota",
+  "description": "Minimalist dünya haritası üzerinde seyahat rotaları oluşturun, ulaşım araçlarını canlandırın ve animasyonlu seyahat videoları dışa aktarın.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Seyahat Rota</string>
+    <string name="nav_home">Ana Sayfa</string>
+    <string name="nav_trips">Seyahatlerim</string>
+    <string name="nav_map">Harita</string>
+    <string name="nav_studio">Video Stüdyosu</string>
+    <string name="nav_settings">Ayarlar</string>
+</resources>
